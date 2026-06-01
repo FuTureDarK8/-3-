@@ -1,0 +1,84 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Data;
+using System.Drawing;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using System.Data.SqlClient;
+
+namespace УП2026
+{
+    public partial class LoginForm : Form
+    {
+        public LoginForm()
+        {
+            InitializeComponent();
+        }
+
+        public static class DbHelper
+        {
+            public static string ConnectionString = @"Server=DESKTOP-GJCGND1; Database=УПВласов2026ИСиП02; Integrated Security=True;";
+        }
+
+        private void label1_Click(object sender, EventArgs e)
+        {
+
+        }
+
+        private void btnLogin_Click(object sender, EventArgs e)
+        {
+            string login = txtLogin.Text;
+            string pass = txtPassword.Text;
+
+            using (SqlConnection conn = new SqlConnection(DbHelper.ConnectionString))
+            {
+                try
+                {
+                    conn.Open();
+                    string query = @"
+                SELECT p.ID, 
+                CASE 
+                    WHEN a.Пользователь_ID IS NOT NULL THEN 'Admin'
+                    WHEN t.Пользователь_ID IS NOT NULL THEN 'Teacher'
+                    WHEN u.Пользователь_ID IS NOT NULL THEN 'Student'
+                    WHEN r.Пользователь_ID IS NOT NULL THEN 'Parent'
+                END AS Role
+                FROM Пользователь p
+                LEFT JOIN Администратор a ON p.ID = a.Пользователь_ID
+                LEFT JOIN Учитель t ON p.ID = t.Пользователь_ID
+                LEFT JOIN Ученик u ON p.ID = u.Пользователь_ID
+                LEFT JOIN Родитель r ON p.ID = r.Пользователь_ID
+                WHERE p.Логин = @login AND p.Пароль = @pass";
+
+                    SqlCommand cmd = new SqlCommand(query, conn);
+                    cmd.Parameters.AddWithValue("@login", login);
+                    cmd.Parameters.AddWithValue("@pass", pass);
+
+                    SqlDataReader reader = cmd.ExecuteReader();
+
+                    if (reader.Read())
+                    {
+                        string role = reader["Role"].ToString();
+                        MessageBox.Show($"Успешный вход! Ваша роль: {role}");
+                        this.Hide();
+
+                        if (role == "Admin") new AdminForm().Show();
+                        else if (role == "Teacher") new TeacherForm().Show();
+                        else if (role == "Student" || role == "Parent") new StudentParentForm().Show();
+                    }
+                    else
+                    {
+                        MessageBox.Show("Ошибка: Неверный логин или пароль!", "Внимание", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Ошибка подключения: " + ex.Message);
+                }
+            }
+        }
+    }
+}
